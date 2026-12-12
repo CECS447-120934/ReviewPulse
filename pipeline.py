@@ -8,6 +8,7 @@ Writes <out>/labels.csv, <out>/problems.json and <out>/brief.md.
 """
 import argparse
 import json
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -78,6 +79,8 @@ def main(argv=None):
     ap.add_argument("--window", type=int, default=4, help="weeks per comparison window (default 4)")
     ap.add_argument("--out", default="outputs", help="output directory (default outputs/)")
     args = ap.parse_args(argv)
+    # Windows consoles default to cp1252; never crash on a character the brief uses (e.g. the minus sign).
+    sys.stdout.reconfigure(errors="replace")
 
     kw = {}
     if args.business_id:

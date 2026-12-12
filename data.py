@@ -70,6 +70,9 @@ def load_yelp(raw_dir: str | Path = "data/raw", business_ids: str | list[str] | 
         runs before json.loads, so other businesses' lines are never parsed. Low memory; stops at `limit`.
     load_all=True: read the whole file with pandas' C JSON parser, then filter. Faster when you want
         many businesses or no filter, but needs roughly 10+ GB of RAM for the full file.
+    limit: with business_ids, keep each filter's most recent `limit` reviews (the file is not date-sorted,
+        so the first N lines could miss the recent weeks the trend uses). Without a filter, keep the
+        first `limit` lines so the 5 GB file is never fully read.
     """
     path = Path(raw_dir) / YELP_REVIEW
     if isinstance(business_ids, str):
@@ -80,9 +83,10 @@ def load_yelp(raw_dir: str | Path = "data/raw", business_ids: str | list[str] | 
         df = pd.read_json(path, lines=True, dtype={"business_id": str, "review_id": str})
         if wanted:
             df = df[df["business_id"].isin(wanted)]
+        df = _finalize(df)
         if limit is not None:
-            df = df.head(limit)
-        return _finalize(df)
+            df = df.tail(limit).reset_index(drop=True) if wanted else df.head(limit)
+        return df
 
     # Bare-ID substring check (whitespace-agnostic); json.loads below confirms it's the business_id field.
     needles = list(wanted) if wanted else None
@@ -95,9 +99,12 @@ def load_yelp(raw_dir: str | Path = "data/raw", business_ids: str | list[str] | 
             if wanted and r.get("business_id") not in wanted:
                 continue
             rows.append({k: r.get(k) for k in COLUMNS})
-            if limit is not None and len(rows) >= limit:
+            if limit is not None and not wanted and len(rows) >= limit:
                 break
-    return _finalize(pd.DataFrame(rows, columns=COLUMNS))
+    df = _finalize(pd.DataFrame(rows, columns=COLUMNS))  # sorted by date
+    if limit is not None and wanted:
+        df = df.tail(limit).reset_index(drop=True)
+    return df
 
 
 def load_csv(path: str | Path, business_id: str = "csv") -> pd.DataFrame:

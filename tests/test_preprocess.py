@@ -98,6 +98,8 @@ def test_load_yelp_filters_and_limits(tmp_path, load_all):
     df = load_yelp(tmp_path, business_ids="B1", load_all=load_all)
     assert df["review_id"].tolist() == ["r1", "r3"]
     assert load_yelp(tmp_path, limit=2, load_all=load_all)["review_id"].tolist() == ["r1", "r2"]
+    # With a business filter, the limit keeps the most recent reviews, not the first lines of the file.
+    assert load_yelp(tmp_path, business_ids="B1", limit=1, load_all=load_all)["review_id"].tolist() == ["r3"]
 
 
 # --- end to end ---------------------------------------------------------------
