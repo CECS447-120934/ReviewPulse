@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -56,7 +57,10 @@ SYSTEM_PROMPT = """You label sentences from restaurant reviews. For EACH numbere
 Rules:
 - topic is the main thing the sentence judges. Use "none" if it is not about the restaurant experience.
 - Read negation and implied topics carefully: "we sat 45 minutes before anyone came over" is wait_time, negative, detail "45-minute wait".
-- "The wait was not bad" is wait_time, positive.
+- "The wait was not bad" is wait_time, positive. A wait that is merely acceptable ("fine", "okay") is neutral.
+- A general remark that service was slow ("the service was sluggish") is service, negative. Use wait_time only when the sentence states or describes the wait itself, e.g. a duration or waiting for a table, food or the check.
+- Merely acceptable judgments ("fair", "fine", "okay", "decent enough") are neutral, not positive.
+- Every "none" sentence is neutral, including plans to return or not return.
 - Sentiment is about the restaurant, not the reviewer's mood.
 - Output ONLY a JSON array, one object per input sentence, in order. No commentary.
 
@@ -103,6 +107,8 @@ class LLMLabeler:
         self.cache = cache
         self.batch_size = batch_size
         self.name = f"llm:{self.model}"
+        # Cache labels per model AND prompt, so editing the prompt never serves stale labels.
+        self.cache_key = f"{self.model}#{hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:8]}"
         self.api_calls = 0
         self.failed_batches = 0
         self.last_error = ""  # shown to the user so a silent keyword fallback can't pass as LLM output
@@ -112,7 +118,7 @@ class LLMLabeler:
         results: list[dict | None] = [None] * len(sentences)
         todo = []
         for idx, s in enumerate(sentences):
-            hit = self.cache.get(self.model, s) if self.cache is not None else None
+            hit = self.cache.get(self.cache_key, s) if self.cache is not None else None
             if hit:
                 results[idx] = hit
             else:
@@ -129,7 +135,7 @@ class LLMLabeler:
             for i, lab in zip(chunk, labels):
                 results[i] = lab
                 if self.cache is not None:
-                    self.cache.put(self.model, sentences[i], lab)
+                    self.cache.put(self.cache_key, sentences[i], lab)
         return results
 
     def _call(self, batch: list[str]) -> list[dict] | None:

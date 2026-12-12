@@ -11,8 +11,8 @@ Each row is one sentence from a review. Give it exactly **one topic** and **one 
 | Topic | Use for | Examples |
 | --- | --- | --- |
 | `food` | taste, freshness, temperature, portions, menu, drinks | "The tiramisu was perfect." · "Portions were tiny." |
-| `service` | how staff behave: friendliness, attentiveness, mistakes, attitude | "Our server was friendly." · "The host was rude." |
-| `wait_time` | how long anything took: table, order, food, check; slowness | "Mains took 45 minutes." · "Slow service again." |
+| `service` | how staff behave: friendliness, attentiveness, mistakes, attitude; vague "slow service" | "Our server was friendly." · "Slow service again." |
+| `wait_time` | a stated or described wait: table, order, food, check | "Mains took 45 minutes." · "We waited forever for a table." |
 | `price` | cost, value, the bill | "A bit pricey for what you get." |
 | `cleanliness` | dirty or clean tables, floors, restrooms, dishes | "The bathroom was filthy." |
 | `ambience` | noise, music, decor, lighting, seating comfort, crowding | "Way too loud to talk." |
@@ -20,16 +20,16 @@ Each row is one sentence from a review. Give it exactly **one topic** and **one 
 
 ### Sentiment: how the sentence judges that topic
 
-- `positive`: praise, or something described as acceptable ("the wait was fine").
+- `positive`: praise, or something better than expected ("the wait was not bad").
 - `negative`: a complaint, even a mild one ("a bit slow").
-- `neutral`: a fact with no judgment, or a judgment that is truly balanced ("nothing special"). Every `none` sentence is `neutral`.
+- `neutral`: a fact with no judgment, something merely acceptable ("fine", "fair", "okay"), or a judgment that is truly balanced ("nothing special"). Every `none` sentence is `neutral`, including "We'll be back!" and "Won't be back."
 
 ## Rules for hard cases
 
-1. **Slowness is `wait_time`, not `service`.** If the complaint is about *time*, use `wait_time`, even when the sentence says "service": "Service was slow" → `wait_time`, `negative`. Use `service` only for *how* staff behaved: "The host was rude when we asked about our wait" → `service`, `negative`. Phase 2 found this was the most common inconsistency, so check it twice.
+1. **"Slow service" is `service`; a described wait is `wait_time`.** A general remark that the service was slow is about the staff: "Service was slow" → `service`, `negative`. Use `wait_time` when the sentence states or describes the wait itself, usually with a duration or a waiting verb: "We waited 40 minutes for a table" or "Sat 45 minutes before anyone came over" → `wait_time`, `negative`. Staff behavior during a wait is still `service`: "The host was rude when we asked about our wait" → `service`, `negative`. Phase 2 found this was the most common inconsistency, so check it twice.
 2. **Read negation.** "The wait was not bad" → `wait_time`, `positive`. "Not the friendliest staff" → `service`, `negative`.
 3. **Implied topics count.** "We sat 45 minutes before anyone came over" names no topic word but is `wait_time`, `negative`. "The tiramisu was perfect" is `food`.
-4. **An acceptable wait is `positive`.** "Waited about 20 min, which is fine for a Thursday" → `wait_time`, `positive`. A wait mentioned with no judgment is `neutral`.
+4. **A merely acceptable wait is `neutral`.** "Waited about 20 min, which is fine for a Thursday" → `wait_time`, `neutral`. A wait mentioned with no judgment is also `neutral`. Use `positive` only when the reviewer is pleased: "The wait was not bad" or "We were seated right away" → `wait_time`, `positive`.
 5. **Mixed sentences: pick the part the reviewer stresses**, usually the clause after "but". "Delicious, but the wait was annoying" → `wait_time`, `negative`. "Food was good but a bit pricey" → `price`, `negative`. If one sentence really covers two topics equally, still pick one, and write the other in a `note` column if you want; we keep one label per sentence (a known limitation).
 6. **Judge the restaurant, not the mood.** "I was starving when we arrived" is `none`, `neutral`.
 7. **Sarcasm:** label what is meant. "Great, another 40-minute wait" → `wait_time`, `negative`.
