@@ -4,7 +4,7 @@ AI review insights for independent restaurants. ReviewPulse turns a restaurant's
 
 CECS 451 Term Project, Team 5: Christian Vanegas, Nathan Sarkozy, Nguyen Nguyen, Nathan Fender
 
-> **Status (Phase 2, Nov 20, 2026):** working MVP, run live with Claude Opus 5.5. The full flow (CSV → sentences → labels → ranked problems → brief → reply drafts) runs in a Streamlit dashboard and from the command line, with Claude Opus 5.5 or a fully offline keyword fallback. See [Completed vs. planned](#completed-vs-planned).
+> **Status (Phase 3, Dec 12, 2026):** working MVP, evaluated against human gold labels (Cohen's κ 0.85 topic, 0.84 sentiment) and run on two real Yelp restaurants. The full flow (CSV or Yelp → sentences → labels → ranked problems → brief → reply drafts) runs in a Streamlit dashboard and from the command line, with Claude Opus 5.5 or a fully offline keyword fallback. See [Results](#results-phase-3) and [Completed vs. planned](#completed-vs-planned).
 
 ## Architecture
 
@@ -47,9 +47,9 @@ Configuration (environment variables or `.env`):
 ## Data
 
 - **Sample (included):** `data/sample_reviews.csv` has 38 synthetic reviews of a fictional Long Beach Italian restaurant over 6 weeks (Sep 28 to Nov 8, 2026). It includes a planted problem: wait-time complaints grow over the last four weeks. It also contains fake names, a phone number, an email and a URL, to test scrubbing.
-- **Gold labels (included):** `data/gold/sample_gold.csv` has the 92 preprocessed sample sentences, each with one topic and sentiment. These are a **single AI-assisted draft** (from a Claude model, the same family as the labeler under test). They still need the human second-labeler pass and Cohen's kappa planned in Phase 1, so treat scores against them as preliminary. Human labeling follows [`docs/labeling_guideline.md`](docs/labeling_guideline.md): label the main thing the sentence judges; slowness and waiting are `wait_time`, and staff behavior is `service`.
-- **Human labeling (in progress):** `data/gold/annotations/sample_blind.csv` is the same 92 sentences with the labels removed. Two team members fill in copies on their own; `agreement.py` measures Cohen's kappa, lists disagreements and merges the resolved labels into a human gold set.
-- **Yelp Open Dataset (not included):** its terms restrict redistribution. Download it from https://business.yelp.com/data/resources/open-dataset/ and put the JSON files in `data/raw/` (git-ignored). Use `data.list_restaurants("data/raw", city="Philadelphia")` to pick a `business_id`.
+- **Human gold labels (included):** `data/gold/sample_gold_human.csv` has the 92 preprocessed sample sentences, each with one topic and sentiment, labeled by two team members on their own from a blind sheet (`data/gold/annotations/`), with the 17 disagreements discussed and resolved (`disagreements.csv`). Agreement before resolving: Cohen's κ **0.851** for topic and **0.839** for sentiment ("almost perfect"). This is the gold set for all final results. Labeling follows [`docs/labeling_guideline.md`](docs/labeling_guideline.md): label the main thing the sentence judges; a vague "slow service" is `service`, a stated or described wait is `wait_time`, and a merely acceptable wait or price is `neutral`.
+- **AI-drafted gold labels (included, Phase 2):** `data/gold/sample_gold.csv` is the earlier single draft by a Claude model, the same family as the labeler under test. It is kept only to show how far the Phase 2 scores were inflated; it agrees with the human gold at κ 0.905 (topic) and 0.872 (sentiment).
+- **Yelp Open Dataset (not included):** its terms restrict redistribution. Download the JSON version from https://business.yelp.com/data/resources/open-dataset/ and extract `yelp_academic_dataset_business.json` and `yelp_academic_dataset_review.json` into `data/raw/` (git-ignored): `tar -xf yelp_dataset -C data/raw yelp_academic_dataset_business.json yelp_academic_dataset_review.json`. Use `data.list_restaurants("data/raw", city="Philadelphia")` to pick a `business_id`. With a business filter, `--limit N` keeps that restaurant's **most recent** N reviews. Real restaurants get only a few reviews a week, so use `--window 13` (quarterly windows) instead of the default 4 weeks.
 - **Your own CSV:** any file with a text column (`text`, `review`, `comment`, `body`...) and a date column (`date`, `created_at`, `review_date`...). A rating column (`stars`, `rating`...) is optional.
 
 ## Run the prototype
@@ -61,15 +61,43 @@ streamlit run app.py
 # Command line: prints the top problems and the brief, writes outputs/
 python pipeline.py data/sample_reviews.csv            # Claude if a key is set
 python pipeline.py data/sample_reviews.csv --offline  # keyword baseline, no API calls
-python pipeline.py data/raw --business-id <id> --limit 400
+python pipeline.py data/raw --business-id <id> --limit 400 --window 13   # Yelp restaurant
 
-# Evaluation against the gold labels, and the unit tests
-python evaluate.py              # keyword baseline, plus Claude if a key is set
+# Evaluation against the human gold labels, and the unit tests
+python evaluate.py --gold data/gold/sample_gold_human.csv   # keyword baseline, plus Claude if a key is set
 python -m pytest tests/ -q      # 49 tests, no network needed (the Claude client is faked)
 
-# Inter-annotator agreement for human gold labels (see docs/labeling_guideline.md)
-python agreement.py compare data/gold/annotations/sample_A.csv data/gold/annotations/sample_B.csv
+# Inter-annotator agreement and merge (see docs/labeling_guideline.md)
+python agreement.py compare data/gold/annotations/sample_nathan.csv data/gold/annotations/sample_christian.csv
+python agreement.py merge data/gold/annotations/sample_nathan.csv data/gold/annotations/sample_christian.csv \
+    data/gold/annotations/disagreements.csv data/gold/sample_gold_human.csv
 ```
+
+`evaluate.py` without `--gold` still scores against the Phase 2 AI-drafted set, so the deterministic sample output below stays reproducible.
+
+## Results (Phase 3)
+
+All scores are against the human gold set (92 sentences). Full write-up, error categories and examples: [`docs/failure_analysis.md`](docs/failure_analysis.md).
+
+| Labeler | Topic macro-F1 | Sentiment macro-F1 | Joint accuracy | Cost per 100 sentences |
+| --- | --- | --- | --- | --- |
+| Keyword baseline | 0.749 | 0.549 | 0.467 | $0 |
+| Claude, Phase 2 prompt | 0.960 | 0.834 | 0.891 | $0.095 |
+| **Claude, revised prompt** | **0.968** | **0.966** | **0.946** | $0.098 |
+
+- **The Phase 2 numbers were inflated.** Against the AI-drafted gold, Claude scored 0.971 / 0.974 / 0.957. On human labels, sentiment dropped by 0.14.
+- **Claude's 10 errors fell into four groups:** slow service filed as `wait_time` (2), polar sentiment on sentences with no restaurant topic such as "We'll be back!" (2), hedged or merely acceptable sentiment (4), and mixed sentences (2). The first three were gaps in the prompt rules. The fourth is a limit of one label per sentence.
+- **The fix:** the guideline and prompt now state the slow-service, acceptable-wait and `none`-is-neutral rules, which brings Claude to 5 errors. The revised score is optimistic, because the rules were written after reading these same 92 sentences. A 40-sentence held-out Yelp sample is being labeled to test it.
+- **The keyword baseline** fails structurally: it misses implied topics ("The tiramisu was perfect." → `none`), always files "slow" under `wait_time`, and collapses 39 of its 41 sentiment errors to `neutral`.
+
+**Real Yelp restaurants** (Philadelphia, Yelp Open Dataset, latest 400 reviews each, 13-week windows):
+
+| Restaurant | Sentences | Run cost | Window | Top 3 problems (negative mentions, previous quarter) |
+| --- | --- | --- | --- | --- |
+| Osteria (4.0★) | 3,783 | $3.74 | Oct 25, 2021 – Jan 23, 2022, 16 reviews | service 24 (25), food 12 (11), wait time 8 (8) |
+| Green Eggs Café (3.5★) | 3,249 | $3.16 | Dec 9, 2019 – Mar 8, 2020, 14 reviews | service 20 (13), cleanliness 2 (0), food 8 (12) |
+
+Green Eggs Café's reviews end in July 2020, so its window is the last quarter before COVID (`--as-of 2020-03-02`). Both briefs quote real review sentences, such as "Of course they didn't have our complete order!" for Green Eggs' rising service problem. Re-running a restaurant with a different window reuses the cached labels and costs only the brief, about $0.02. Outputs stay in `outputs/` (git-ignored), because Yelp text can't be redistributed.
 
 ## Reproduce a sample result
 
@@ -100,7 +128,7 @@ python evaluate.py
 python pipeline.py data/sample_reviews.csv --out docs/sample_output_llm
 ```
 
-Our run on Nov 20, 2026, kept in [`docs/sample_output_llm/`](docs/sample_output_llm/):
+Our Phase 2 run on Nov 20, 2026, against the AI-drafted gold set and with the Phase 2 prompt, kept in [`docs/sample_output_llm/`](docs/sample_output_llm/). See [Results](#results-phase-3) for the human-gold scores.
 
 ```
             labeler  n  topic_macro_f1  sentiment_macro_f1  joint_accuracy  sec_per_100  usd_per_100  wait_time_in_top3
@@ -113,7 +141,7 @@ Top problems:
   3. food         score  15.75  negative 5 (prev 1)  trend +2.0
 ```
 
-Claude makes 4 errors out of 92, mostly "slow service" sentences labeled `service` instead of `wait_time`, and inconsistently across batches ([`eval_errors.csv`](docs/sample_output_llm/eval_errors.csv)). Service and wait time tie because both trends hit the +2 cap. The generated [`brief.md`](docs/sample_output_llm/brief.md) quotes only real sentences; the grounding check found nothing invented. The scores are against AI-drafted gold labels (see [Data](#data)), so they are preliminary. Note that `pipeline.py` reuses labels cached by `evaluate.py`, so its reported cost covers only the brief.
+Against that draft, Claude made 4 errors out of 92, mostly on the "slow service" boundary ([`eval_errors.csv`](docs/sample_output_llm/eval_errors.csv)); Phase 3 settled that rule with human labels. Service and wait time tie because both trends hit the +2 cap. The generated [`brief.md`](docs/sample_output_llm/brief.md) quotes only real sentences; the grounding check found nothing invented. Note that `pipeline.py` reuses labels cached by `evaluate.py`, so its reported cost covers only the brief.
 
 ## Main files
 
@@ -140,9 +168,9 @@ All calls go through `llm.complete()`: Claude Opus 5.5 via `client.beta.messages
 
 **1. Sentence labeling** (`labelers.py`, `SYSTEM_PROMPT`, effort `low`)
 - Input: a JSON list of up to 25 numbered, already scrubbed sentences: `Input: [{"i":1,"s":"Sat 45 minutes before anyone came over."}, ...]`
-- Prompt: the allowed labels, rules for negation and implied topics, and one few-shot example.
+- Prompt: the allowed labels; rules for negation, implied topics, slow service vs. a described wait, merely acceptable judgments (`neutral`) and `none` sentences (always `neutral`); and one few-shot example.
 - Output: `[{"i":1,"topic":"wait_time","sentiment":"negative","detail":"45-minute wait"}, ...]`
-- Our code: `parse_llm_json` tolerates text around the array and maps unknown topics or sentiments to `none`/`neutral`. Each label is cached by (model, sentence hash). If a batch errors or is refused, that batch gets keyword labels, which are not cached.
+- Our code: `parse_llm_json` tolerates text around the array and maps unknown topics or sentiments to `none`/`neutral`. Each label is cached by (model, prompt hash, sentence hash), so editing the prompt never reuses stale labels. If a batch errors or is refused, that batch gets keyword labels, which are not cached.
 
 **2. Weekly brief** (`brief.py`, `BRIEF_SYSTEM`, effort `medium`)
 - Input: only the window summary and the ranked problems (counts, trend, evidence sentences) as JSON. Claude never sees raw reviews here.
@@ -156,7 +184,7 @@ All calls go through `llm.complete()`: Claude Opus 5.5 via `client.beta.messages
 
 **The team's own contribution** beyond the API call: data loading for Yelp and arbitrary CSVs; PII scrubbing and sentence splitting; batching, caching and fallback; the ranking formula and evidence selection; grounding and promise checks; the keyword baseline; the evaluation harness and gold labels; and the dashboard.
 
-**Cost:** at $4 / $20 per million input/output tokens, the CLI and dashboard report actual tokens and estimated dollars for each run. Measured on the sample: **$0.095 per 100 sentences** for labeling (41.6 s per 100) and about $0.016 per brief. A restaurant with 200 reviews a month (about 480 sentences) plus four weekly briefs costs **about $0.52 per month**, under the Phase 1 estimate of $1.
+**Cost:** at $4 / $20 per million input/output tokens, the CLI and dashboard report actual tokens and estimated dollars for each run. Measured on the sample: **$0.095 per 100 sentences** for labeling (41.6 s per 100) and about $0.016 per brief. On the two Yelp restaurants (7,032 sentences) it was about $0.098 per 100 including the briefs, so the sample rate holds on real reviews. A restaurant with 200 reviews a month (about 480 sentences) plus four weekly briefs costs **about $0.52 per month**, under the Phase 1 estimate of $1.
 
 ## Completed vs. planned
 
@@ -172,23 +200,28 @@ All calls go through `llm.complete()`: Claude Opus 5.5 via `client.beta.messages
 | Streamlit dashboard, end to end | Done (`app.py`) |
 | Evaluation harness (macro-F1, joint accuracy, cost, top-3 check) | Done (`evaluate.py`) |
 | Keyword baseline results on the sample gold set | Done (table above) |
-| Claude results on the draft gold set; cost per 100 sentences | Done (preliminary; see [Reproduce](#with-claude-needs-an-api-key-outputs-vary-slightly-between-runs)) |
-| Second labeler and Cohen's kappa for the gold set | In progress: tooling and guideline done (`agreement.py`, `docs/labeling_guideline.md`); labeling underway |
-| ~300 hand-labeled Yelp sentences | Planned (Phase 3) |
-| SemEval-2014 restaurant benchmark | Planned (Phase 3) |
-| Pre-trained DeBERTa-v3 ABSA baseline | Planned (Phase 3) |
-| Blind 1–5 rating of LLM replies vs. template replies | Planned (Phase 3) |
+| Claude results on the draft gold set; cost per 100 sentences | Done (Phase 2; superseded by the human gold set) |
+| Two human labelers, Cohen's kappa, resolved human gold set | Done (κ 0.851 topic, 0.839 sentiment; `data/gold/sample_gold_human.csv`) |
+| Re-evaluation against human gold | Done ([Results](#results-phase-3)) |
+| Failure analysis; slow-service rule fixed in guideline and prompt | Done ([`docs/failure_analysis.md`](docs/failure_analysis.md)) |
+| Full run on real Yelp restaurants | Done (Osteria, Green Eggs Café) |
+| Held-out Yelp test of the revised prompt | In progress (40 sentences being labeled) |
+| ~300 hand-labeled Yelp sentences | Future work (reduced to the 40-sentence held-out test) |
+| SemEval-2014 restaurant benchmark | Future work |
+| Pre-trained DeBERTa-v3 ABSA baseline | Future work |
+| Blind 1–5 rating of LLM replies vs. template replies | Future work |
 | Live platform connections, auto-posting, multi-location, billing | Out of scope (see Phase 1) |
 
 ## Known limitations
 
 - **One label per sentence.** "Food was good but a bit pricey" is about two topics; we keep only the main one, so the second complaint is lost.
-- **The sample is small and synthetic.** With 38 reviews, the "previous window" covers only 2 weeks, so trends are large and noisy. Real restaurants need more history.
-- **Gold labels are an AI-assisted draft.** They come from a Claude model, the same family as the labeler, and the keyword rules were written knowing the same kind of sentences. Both sets of scores are optimistic until humans re-label (Phase 3).
-- **Borderline topics are inconsistent.** "Slow service" goes to `service` in some batches and `wait_time` in others.
+- **The sample is small and synthetic.** With 38 reviews, the "previous window" covers only 2 weeks, so trends are large and noisy. One error moves joint accuracy by about 1 point.
+- **Real review volume is low per week.** The default 4-week window held only 2–7 reviews on the Yelp restaurants, so real data needs `--window 13`. Monthly trends need a busier restaurant or several locations.
+- **The revised prompt was tuned on the evaluation set.** Its 0.946 joint accuracy is optimistic until the held-out Yelp sample is scored. The keyword rules were also written knowing the same kind of sentences.
+- **Two labelers, one team's conventions.** Agreement is high, but borderline rules such as slow service reflect choices we made, not a universal standard.
 - **The trend cap can tie scores.** Service and wait time tie at +2 on the sample.
 - **The trend clip [-0.5, 2] and sentiment weights are hand-picked**, not fitted to rating outcomes. `avg_stars_when_negative` is shown as an impact hint but is not used in the score.
 - **Name scrubbing is regex-based.** It catches common patterns ("our server Jessica", "ask for Mike") but not every name.
-- **The grounding check covers quotes only.** It does not verify numbers or suggestions in the LLM brief.
+- **The grounding check covers quotes only, and it can false-alarm.** It does not verify numbers or suggestions in the LLM brief, and it flags any quoted phrase, such as a suggested sign reading "walk-in only", even when the brief wasn't quoting a review.
 - **Fake or incentivized reviews are not filtered** (planned outlier filter).
 - **English only.**
