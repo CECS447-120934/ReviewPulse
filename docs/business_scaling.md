@@ -50,4 +50,4 @@ What does not scale for free: review collection (Yelp and Google API access and 
 
 ## Owner-side value
 
-The cost case only matters if the brief saves the owner something. The Phase 1 target is a five-minute weekly read in place of scanning every review. On the real restaurants, the brief reduced 14–16 reviews (about 120–140 sentences) per quarter to three ranked problems, each with a quoted review and one concrete check. One example is Green Eggs Café's service complaints rising from 13 to 20: "Of course they didn't have our complete order!" We have not measured owner time saved with real owners. That needs a pilot, listed as future work.
+The cost case only matters if the brief saves the owner something. The Phase 1 target is a five-minute weekly read in place of scanning every review. On the real restaurants, the brief reduced 15–16 reviews per quarter to three ranked problems, each with a quoted review and one concrete check. One example is Green Eggs Café's service complaints rising from 12 to 21: "How hard is it to accommodate ONE person." We have not measured owner time saved with real owners. That needs a pilot, listed as future work.

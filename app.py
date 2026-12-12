@@ -28,7 +28,8 @@ with st.sidebar:
                                      "A rating column is optional.")
     use_llm = st.toggle("Use Claude", value=llm.has_key(), disabled=not llm.has_key(),
                         help="Off, or no ANTHROPIC_API_KEY: offline keyword rules and template text.")
-    window = st.slider("Weeks per comparison window", 2, 8, 4)
+    window = st.slider("Weeks per comparison window", 2, 13, 4,
+                       help="Use 13 (a quarter) for real restaurants with only a few reviews a week.")
     run = st.button("Analyze", type="primary", width="stretch")
     st.caption(f"Model: {llm.model_name()}" if llm.has_key() else "No API key found: offline mode.")
 

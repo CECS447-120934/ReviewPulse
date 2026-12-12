@@ -95,9 +95,9 @@ All scores are against the human gold set (92 sentences). Full write-up, error c
 | Restaurant | Sentences | Run cost | Window | Top 3 problems (negative mentions, previous quarter) |
 | --- | --- | --- | --- | --- |
 | Osteria (4.0★) | 3,783 | $3.74 | Oct 25, 2021 – Jan 23, 2022, 16 reviews | service 24 (25), food 12 (11), wait time 8 (8) |
-| Green Eggs Café (3.5★) | 3,249 | $3.16 | Dec 9, 2019 – Mar 8, 2020, 14 reviews | service 20 (13), cleanliness 2 (0), food 8 (12) |
+| Green Eggs Café (3.5★) | 3,249 | $3.16 | Dec 2, 2019 – Mar 1, 2020, 15 reviews | service 21 (12), wait time 6 (4), food 9 (11) |
 
-Green Eggs Café's reviews end in July 2020, so its window is the last quarter before COVID (`--as-of 2020-03-02`). Both briefs quote real review sentences, such as "Of course they didn't have our complete order!" for Green Eggs' rising service problem. Re-running a restaurant with a different window reuses the cached labels and costs only the brief, about $0.02. Outputs stay in `outputs/` (git-ignored), because Yelp text can't be redistributed.
+Green Eggs Café's reviews end in July 2020, so its analysis stops at the last quarter before COVID: the dashboard demo uses its reviews through Mar 1, 2020. Both briefs quote real review sentences, such as "How hard is it to accommodate ONE person." for Green Eggs' rising service problem. For the dashboard, export a restaurant to CSV (`data.load_yelp(...).to_csv(...)`, kept in git-ignored `data/raw/demo/`) and upload it with the window slider at 13; the labels come from the cache, so Analyze takes seconds. Re-running a restaurant with a different window reuses the cached labels and costs only the brief, about $0.02. Outputs stay in `outputs/` (git-ignored), because Yelp text can't be redistributed.
 
 ## Reproduce a sample result
 
