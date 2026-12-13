@@ -72,6 +72,21 @@ Fixed: both slow-service errors, both `none` sentiment errors, and two of the fo
 ## 5. Limitations
 
 - **The revised score is optimistic.** The new rules were written after looking at these same 92 sentences, so 0.946 joint accuracy measures fit to this set, not generalization. The fair test is held-out data: hand-label 30–40 sentences from the real Yelp restaurants and score the revised prompt on them.
+
+## Held-out test (Dec 12)
+
+Two labelers (Christian and Nathan Fender, who had not helped write the guideline) labeled 40 random sentences from the two Yelp restaurants. The sentences stay git-ignored under Yelp's terms; only the scores are reported here.
+
+| | Topic | Sentiment | Joint |
+| --- | --- | --- | --- |
+| Labeler agreement (κ, before discussion) | 0.674 | 0.577 | 0.474 |
+| Claude, revised prompt (macro-F1 / joint accuracy) | 0.618 | 0.833 | 0.70 |
+| Keyword rules | 0.397 | 0.524 | 0.40 |
+
+- **The new labeler missed one rule.** Six of the 19 human disagreements came from the new labeler giving sentiment to `none` sentences. The guideline states that rule in one line inside the sentiment list; it needs to be a numbered rule.
+- **Claude's errors sit on the hard sentences.** It made 10 of its 12 errors on the 19 disputed sentences and 2 on the 21 agreed ones (90% joint accuracy).
+- **The main new error type is food vs. `none`.** Sentences that list dishes without judging them, which the 92-sentence sample lacked. Service-adjacent remarks (the room being empty, payment rules, a waiter's comment) are the second.
+- **One stray prediction lowers macro-F1.** A single `price` prediction with no `price` gold sentence counts as a class with F1 0; without it, topic macro-F1 is 0.742.
 - **The sample is small and synthetic.** One error moves joint accuracy by about 1 point.
 - **Two labelers.** Kappa is "almost perfect", but the resolved labels reflect one team's conventions on borderline cases.
 - **One label per sentence.** Mixed sentences will keep failing until the schema allows multiple aspects per sentence (roadmap).

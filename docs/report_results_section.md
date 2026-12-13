@@ -1,6 +1,6 @@
 # Results section: draft for the combined Phase 3 report
 
-*Draft for Nguyen and Nathan Fender to merge into the combined report. Renumber the sections to fit. Items marked **[TODO]** wait on the held-out labels. Sources: `docs/failure_analysis.md`, `docs/business_scaling.md`, README "Results (Phase 3)".*
+*Draft for Nguyen and Nathan Fender to merge into the combined report. Renumber the sections to fit. Sources: `docs/failure_analysis.md`, `docs/business_scaling.md`, README "Results (Phase 3)".*
 
 ---
 
@@ -58,7 +58,18 @@ The prompt's examples are new sentences, not copies of gold sentences. The revis
 
 We also found and fixed an engineering failure. The label cache was keyed by model and sentence only, so a prompt change would have silently reused stale labels and hidden the effect of the revision. The key now includes a hash of the prompt.
 
-**Caveat:** the revised rules were written after reading these 92 sentences, so 0.946 is an optimistic, in-sample figure. To test generalization, we drew 40 held-out sentences at random from the real Yelp restaurants in Section 5.4, and two team members are labeling them. **[TODO: held-out κ and Claude's scores, e.g. "On the held-out Yelp sentences, Claude reaches X topic F1, Y sentiment F1 and Z joint accuracy (labeler agreement κ = …)."]**
+**Caveat:** the revised rules were written after reading these 92 sentences, so 0.946 is an optimistic, in-sample figure. To test generalization, we drew 40 held-out sentences at random from the real Yelp restaurants in Section 5.4, and two team members labeled them independently. One of them, Nathan Fender, had not helped write the guideline.
+
+**Held-out result.** On the 40 held-out sentences, Claude reaches **0.618 topic F1, 0.833 sentiment F1 and 0.70 joint accuracy** (topic accuracy 0.725), against 0.968 / 0.966 / 0.946 in-sample. The keyword rules score 0.397 / 0.524 / 0.40. Labeling cost nothing extra, because the labels were cached from the Yelp run.
+
+The drop is real, but most of it sits on sentences where the humans also disagreed:
+- **The humans agreed less too:** κ = 0.674 for topic and 0.577 for sentiment, against 0.851 and 0.839 in-sample. Six of their 19 disagreements came from one rule the new labeler missed ("every `none` sentence is `neutral`"). The rest were real boundary calls.
+- **Claude's errors concentrate on the disputed sentences:** Claude made 10 of its 12 errors on the 19 sentences the labelers disputed, and only 2 on the 21 they agreed on (90% joint accuracy on those).
+- **Claude agrees with each labeler about as well as they agree with each other:** topic κ is 0.60 against one labeler and 0.70 against the other.
+- **The main error type is food vs. `none`:** Claude labels sentences that list dishes without judging them as `none`, where the humans chose `food`. These are real Yelp sentences that the 92-sentence sample did not cover.
+- **One stray prediction lowers macro-F1:** a single wrong `price` prediction adds a class that no gold sentence has, and it scores F1 = 0. Without it, topic macro-F1 would be 0.742.
+
+The in-sample 0.946 therefore overstates real-world accuracy. On sentences where humans agree, Claude is reliable. The weak spots are the same food/`none` and service boundaries that divide human labelers, so the next step is to sharpen those guideline rules and label a larger held-out set.
 
 ### 5.4 End-to-end on real Yelp restaurants
 

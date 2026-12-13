@@ -87,7 +87,7 @@ All scores are against the human gold set (92 sentences). Full write-up, error c
 
 - **The Phase 2 numbers were inflated.** Against the AI-drafted gold, Claude scored 0.971 / 0.974 / 0.957. On human labels, sentiment dropped by 0.14.
 - **Claude's 10 errors fell into four groups:** slow service filed as `wait_time` (2), polar sentiment on sentences with no restaurant topic such as "We'll be back!" (2), hedged or merely acceptable sentiment (4), and mixed sentences (2). The first three were gaps in the prompt rules. The fourth is a limit of one label per sentence.
-- **The fix:** the guideline and prompt now state the slow-service, acceptable-wait and `none`-is-neutral rules, which brings Claude to 5 errors. The revised score is optimistic, because the rules were written after reading these same 92 sentences. A 40-sentence held-out Yelp sample is being labeled to test it.
+- **The fix:** the guideline and prompt now state the slow-service, acceptable-wait and `none`-is-neutral rules, which brings Claude to 5 errors. The revised score is optimistic, because the rules were written after reading these same 92 sentences. On a 40-sentence held-out Yelp sample, Claude scores 0.618 topic F1, 0.833 sentiment F1 and 0.70 joint accuracy. Ten of its 12 errors fall on sentences where the two human labelers also disagreed (κ 0.674 topic, 0.577 sentiment); on the 21 sentences they agreed on, Claude is 90% correct.
 - **The keyword baseline** fails structurally: it misses implied topics ("The tiramisu was perfect." → `none`), always files "slow" under `wait_time`, and collapses 39 of its 41 sentiment errors to `neutral`.
 
 **Real Yelp restaurants** (Philadelphia, Yelp Open Dataset, latest 400 reviews each, 13-week windows):
@@ -205,7 +205,7 @@ All calls go through `llm.complete()`: Claude Opus 5.5 via `client.beta.messages
 | Re-evaluation against human gold | Done ([Results](#results-phase-3)) |
 | Failure analysis; slow-service rule fixed in guideline and prompt | Done ([`docs/failure_analysis.md`](docs/failure_analysis.md)) |
 | Full run on real Yelp restaurants | Done (Osteria, Green Eggs Café) |
-| Held-out Yelp test of the revised prompt | In progress (40 sentences being labeled) |
+| Held-out Yelp test of the revised prompt | Done (40 sentences: topic F1 0.618, sentiment F1 0.833, joint 0.70; labeler κ 0.674 / 0.577) |
 | ~300 hand-labeled Yelp sentences | Future work (reduced to the 40-sentence held-out test) |
 | SemEval-2014 restaurant benchmark | Future work |
 | Pre-trained DeBERTa-v3 ABSA baseline | Future work |
@@ -217,7 +217,7 @@ All calls go through `llm.complete()`: Claude Opus 5.5 via `client.beta.messages
 - **One label per sentence.** "Food was good but a bit pricey" is about two topics; we keep only the main one, so the second complaint is lost.
 - **The sample is small and synthetic.** With 38 reviews, the "previous window" covers only 2 weeks, so trends are large and noisy. One error moves joint accuracy by about 1 point.
 - **Real review volume is low per week.** The default 4-week window held only 2–7 reviews on the Yelp restaurants, so real data needs `--window 13`. Monthly trends need a busier restaurant or several locations.
-- **The revised prompt was tuned on the evaluation set.** Its 0.946 joint accuracy is optimistic until the held-out Yelp sample is scored. The keyword rules were also written knowing the same kind of sentences.
+- **The revised prompt was tuned on the evaluation set.** Its 0.946 joint accuracy is optimistic: on held-out Yelp sentences it falls to 0.70, mostly on the food-vs-`none` and service boundaries that also split the human labelers. The keyword rules were also written knowing the same kind of sentences.
 - **Two labelers, one team's conventions.** Agreement is high, but borderline rules such as slow service reflect choices we made, not a universal standard.
 - **The trend cap can tie scores.** Service and wait time tie at +2 on the sample.
 - **The trend clip [-0.5, 2] and sentiment weights are hand-picked**, not fitted to rating outcomes. `avg_stars_when_negative` is shown as an impact hint but is not used in the score.
