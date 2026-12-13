@@ -1,7 +1,8 @@
 """Offline evaluation: compare labelers against hand-labeled gold sentences.
 
     python evaluate.py                          # keyword baseline (+ Claude if ANTHROPIC_API_KEY is set)
-    python evaluate.py --gold data/gold/sample_gold.csv --offline
+    python evaluate.py --offline                # human gold set (default)
+    python evaluate.py --gold data/gold/sample_gold.csv --offline   # Phase 2 AI-drafted gold
 
 Metrics per labeler: topic macro-F1, sentiment macro-F1, joint accuracy (topic and sentiment both
 right), seconds and estimated API cost per 100 sentences. Also checks that the wait-time problem
@@ -73,7 +74,7 @@ def top3_check(source: str = "data/sample_reviews.csv", labeler=None, topic: str
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--gold", default="data/gold/sample_gold.csv")
+    ap.add_argument("--gold", default="data/gold/sample_gold_human.csv")
     ap.add_argument("--offline", action="store_true", help="skip the Claude labeler")
     ap.add_argument("--no-cache", action="store_true", help="re-label with Claude even if cached")
     ap.add_argument("--out", default="outputs")

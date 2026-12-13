@@ -64,7 +64,7 @@ python pipeline.py data/sample_reviews.csv --offline  # keyword baseline, no API
 python pipeline.py data/raw --business-id <id> --limit 400 --window 13   # Yelp restaurant
 
 # Evaluation against the human gold labels, and the unit tests
-python evaluate.py --gold data/gold/sample_gold_human.csv   # keyword baseline, plus Claude if a key is set
+python evaluate.py              # human gold set; keyword baseline, plus Claude if a key is set
 python -m pytest tests/ -q      # 49 tests, no network needed (the Claude client is faked)
 
 # Inter-annotator agreement and merge (see docs/labeling_guideline.md)
@@ -116,15 +116,15 @@ Top problems:
   3. service      score    5.0  negative 1 (prev 0)  trend +1.0
 
       labeler  n  topic_macro_f1  sentiment_macro_f1  joint_accuracy  failed_batches  wait_time_in_top3
-keyword-rules 92           0.789               0.464           0.457               0               True
+keyword-rules 92           0.749               0.549           0.467               0               True
 ```
 
-The planted wait-time problem ranks first, and each problem links to quoted sentences ([`brief.md`](docs/sample_output/brief.md), [`problems.json`](docs/sample_output/problems.json)). The keyword baseline finds topics reasonably well but gets sentiment wrong more than half the time ([`eval_errors.csv`](docs/sample_output/eval_errors.csv)). It misses implied topics ("The tiramisu was perfect." → `none`) and mixed sentences ("Food was good but a bit pricey." → `neutral`). These are the cases the LLM labeler is meant to fix.
+The planted wait-time problem ranks first, and each problem links to quoted sentences ([`brief.md`](docs/sample_output/brief.md), [`problems.json`](docs/sample_output/problems.json)). The keyword baseline finds topics reasonably well but gets sentiment wrong on 41 of 92 sentences ([`eval_errors.csv`](docs/sample_output/eval_errors.csv)). It misses implied topics ("The tiramisu was perfect." → `none`) and mixed sentences ("Food was good but a bit pricey." → `neutral`). These are the cases the LLM labeler is meant to fix.
 
 ### With Claude (needs an API key; outputs vary slightly between runs)
 
 ```bash
-python evaluate.py
+python evaluate.py --gold data/gold/sample_gold.csv   # the Phase 2 AI-drafted gold
 python pipeline.py data/sample_reviews.csv --out docs/sample_output_llm
 ```
 
@@ -218,7 +218,7 @@ All calls go through `llm.complete()`: Claude Opus 5.5 via `client.beta.messages
 - **The sample is small and synthetic.** With 38 reviews, the "previous window" covers only 2 weeks, so trends are large and noisy. One error moves joint accuracy by about 1 point.
 - **Real review volume is low per week.** The default 4-week window held only 2–7 reviews on the Yelp restaurants, so real data needs `--window 13`. Monthly trends need a busier restaurant or several locations.
 - **The revised prompt was tuned on the evaluation set.** Its 0.946 joint accuracy is optimistic: on held-out Yelp sentences it falls to 0.70, mostly on the food-vs-`none` and service boundaries that also split the human labelers. The keyword rules were also written knowing the same kind of sentences.
-- **Two labelers, one team's conventions.** Agreement is high, but borderline rules such as slow service reflect choices we made, not a universal standard.
+- **Two labelers, one team's conventions.** Agreement was high on the sample (κ 0.85 / 0.84) but lower on held-out Yelp sentences with a labeler new to the guideline (κ 0.67 / 0.58). Borderline rules such as slow service reflect choices we made, not a universal standard.
 - **The trend cap can tie scores.** Service and wait time tie at +2 on the sample.
 - **The trend clip [-0.5, 2] and sentiment weights are hand-picked**, not fitted to rating outcomes. `avg_stars_when_negative` is shown as an impact hint but is not used in the score.
 - **Name scrubbing is regex-based.** It catches common patterns ("our server Jessica", "ask for Mike") but not every name.
