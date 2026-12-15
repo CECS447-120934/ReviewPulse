@@ -4,6 +4,8 @@ AI review insights for independent restaurants. ReviewPulse turns a restaurant's
 
 CECS 451 Term Project, Team 5: Christian Vanegas, Nathan Sarkozy, Nguyen Nguyen, Nathan Fender
 
+**Pitch video and live demo:** https://www.youtube.com/watch?v=IWlzC9S0kyc
+
 > **Status (Phase 3, Dec 12, 2026):** working MVP, evaluated against human gold labels (Cohen's κ 0.85 topic, 0.84 sentiment) and run on two real Yelp restaurants. The full flow (CSV or Yelp → sentences → labels → ranked problems → brief → reply drafts) runs in a Streamlit dashboard and from the command line, with Claude Opus 5.5 or a fully offline keyword fallback. See [Results](#results-phase-3) and [Completed vs. planned](#completed-vs-planned).
 
 ## Architecture
@@ -216,9 +218,9 @@ All calls go through `llm.complete()`: Claude Opus 5.5 via `client.beta.messages
 
 | Member | Phase 2 (prototype) | Phase 3 (evaluation and pitch) |
 | --- | --- | --- |
-| Christian Vanegas | Repository and docs; ranking, brief, pipeline, dashboard, evaluation harness; Claude API integration | First labeler on both gold sets; resolved disagreements; slow-service rule fix and failure analysis; Yelp runs; business scaling; held-out scoring; results write-up; live demo |
+| Christian Vanegas | Repository and docs; ranking, brief, pipeline, dashboard, evaluation harness; Claude API integration | First labeler on both gold sets; resolved disagreements; slow-service rule fix and failure analysis; Yelp runs; business scaling; held-out scoring; results write-up; pitch video and live demo |
 | Nathan Fender | Data loading (Yelp, CSV), preprocessing and PII scrubbing, sample data, preprocessing tests | Second labeler on the held-out Yelp set; pitch video; combined final report |
-| Nguyen Nguyen | LLM labeler and prompt, keyword baseline, reply drafting | Pitch video; combined final report |
+| Nguyen Nguyen | LLM labeler and prompt, keyword baseline, reply drafting | Combined final report |
 | Nathan Sarkozy | Evaluation planning: human labeling and Cohen's kappa | Second labeler on the sample gold set (`sample_nathan.csv`); `agreement.py` (kappa, compare, merge) and its tests |
 
 ## Known limitations
