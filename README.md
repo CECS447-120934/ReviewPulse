@@ -219,7 +219,7 @@ All calls go through `llm.complete()`: Claude Opus 5.5 via `client.beta.messages
 | Member | Phase 2 (prototype) | Phase 3 (evaluation and pitch) |
 | --- | --- | --- |
 | Christian Vanegas | Repository and docs; ranking, brief, pipeline, dashboard, evaluation harness; Claude API integration | First labeler on both gold sets; resolved disagreements; slow-service rule fix and failure analysis; Yelp runs; business scaling; held-out scoring; results write-up; pitch video and live demo |
-| Nathan Fender | Data loading (Yelp, CSV), preprocessing and PII scrubbing, sample data, preprocessing tests | Second labeler on the held-out Yelp set; pitch video; combined final report |
+| Nathan Fender | Data loading (Yelp, CSV), preprocessing and PII scrubbing, sample data, preprocessing tests | Second labeler on the held-out Yelp set; pitch video |
 | Nguyen Nguyen | LLM labeler and prompt, keyword baseline, reply drafting | Combined final report |
 | Nathan Sarkozy | Evaluation planning: human labeling and Cohen's kappa | Second labeler on the sample gold set (`sample_nathan.csv`); `agreement.py` (kappa, compare, merge) and its tests |
 
